@@ -25,7 +25,7 @@ function char(){return db.characters.find(x=>x.id===historyId)}
 function pathData(a){return a.map((p,i)=>(i?"L":"M")+p.x.toFixed(1)+" "+p.y.toFixed(1)).join(" ")}
 function transformPath(d,t){
 const rad=(t.r||0)*Math.PI/180,cos=Math.cos(rad),sin=Math.sin(rad),sx=t.sx??1,sy=t.sy??1,tx=t.x||0,ty=t.y||0;
-return d.replace(/([ML])\\s*(-?\\d+(?:\\.\\d+)?)\\s+(-?\\d+(?:\\.\\d+)?)/g,(_,cmd,x,y)=>{
+return d.replace(/([ML])\s*(-?\d+(?:\\.\d+)?)\s+(-?\d+(?:\\.\d+)?)/g,(_,cmd,x,y)=>{
 const px=Number(x)*sx,py=Number(y)*sy;
 return cmd+(px*cos-py*sin+tx).toFixed(2)+" "+(px*sin+py*cos+ty).toFixed(2);
 });
