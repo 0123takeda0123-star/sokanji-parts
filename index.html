@@ -23,6 +23,13 @@ const uid=()=>Math.random().toString(36).slice(2,11),esc=s=>String(s).replace(/[
 function persist(){localStorage.setItem(KEY,JSON.stringify(db))}
 function char(){return db.characters.find(x=>x.id===historyId)}
 function pathData(a){return a.map((p,i)=>(i?"L":"M")+p.x.toFixed(1)+" "+p.y.toFixed(1)).join(" ")}
+function transformPath(d,t){
+const rad=(t.r||0)*Math.PI/180,cos=Math.cos(rad),sin=Math.sin(rad),sx=t.sx??1,sy=t.sy??1,tx=t.x||0,ty=t.y||0;
+return d.replace(/([ML])\\s*(-?\\d+(?:\\.\\d+)?)\\s+(-?\\d+(?:\\.\\d+)?)/g,(_,cmd,x,y)=>{
+const px=Number(x)*sx,py=Number(y)*sy;
+return cmd+(px*cos-py*sin+tx).toFixed(2)+" "+(px*sin+py*cos+ty).toFixed(2);
+});
+}
 function point(e){let p=$("stage").createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform($("stage").getScreenCTM().inverse())}
 function snap(){undo.push(JSON.stringify(items));if(undo.length>30)undo.shift()}
 function classify(){let refs=items.filter(x=>x.source?.type==="palette").length;let manual=items.length-refs;$("classify").textContent=!items.length?"キャンバスは空です。":!refs?"素漢字候補：パレットデータ参照なし":!manual?"合成漢字：パレットデータのみ":"混成漢字：パレット参照＋手書き／直接参照"}
@@ -39,7 +46,7 @@ function renderPick(){let c=char();$("chosenChar").textContent=c?c.character:"�
 function add(paths,source,label){snap();let it={id:uid(),label,paths,source,t:{x:0,y:0,sx:1,sy:1,r:0}};items.push(it);selected=it.id;render()}
 function placePalette(p){let c=db.characters.find(x=>x.id===p.sourceId);if(!c)return alert("参照元の漢字がありません");add(c.strokes.filter(s=>p.ids.includes(s.id)).map(s=>({d:s.d})),{type:"palette",paletteId:p.id,sourceCharacter:c.character,strokeIds:p.ids},p.name)}
 $("target").oninput=e=>$("targetView").textContent=e.target.value.slice(0,1);
-$("saveChar").onclick=()=>{let ch=$("target").value.trim();if(!ch||!items.length)return alert("文字を入力し、キャンバスに画を配置してください");let strokes=[];items.forEach(it=>it.paths.forEach(p=>strokes.push({id:uid(),d:p.d,provenance:it.source?{...it.source}:{type:"manual"}})));
+$("saveChar").onclick=()=>{let ch=$("target").value.trim();if(!ch||!items.length)return alert("文字を入力し、キャンバスに画を配置してください");let strokes=[];items.forEach(it=>it.paths.forEach(p=>strokes.push({id:uid(),d:transformPath(p.d,it.t),provenance:it.source?{...it.source}:{type:"manual"}})));
 let refs=items.some(x=>x.source?.type==="palette"),non=items.some(x=>x.source?.type!=="palette");let rec={id:uid(),character:ch,strokes,usesPaletteData:refs,classification:refs?(non?"mixed":"composed"):"sokanji-candidate",createdAt:new Date().toISOString()};let i=db.characters.findIndex(x=>x.character===ch);if(i>=0){if(!confirm(ch+"を上書きしますか？"))return;rec.id=db.characters[i].id;db.characters[i]=rec}else db.characters.push(rec);historyId=rec.id;strokeSel.clear();persist();render();$("canvasStatus").textContent=ch+"を保存しました"};
 $("register").onclick=()=>{let c=char();if(!c||!strokeSel.size)return alert("既出漢字から画を選んでください");let numbers=[...strokeSel].map(id=>c.strokes.findIndex(s=>s.id===id)+1);db.palette.push({id:uid(),name:$("pname").value.trim()||c.character+"の画",sourceId:c.id,sourceCharacter:c.character,ids:[...strokeSel],numbers});$("pname").value="";persist();render()};
 $("place").onclick=()=>{let c=char();if(!c||!strokeSel.size)return alert("既出漢字と画を選択してください");add(c.strokes.filter(s=>strokeSel.has(s.id)).map(s=>({d:s.d})),{type:"history-direct",character:c.character,strokeIds:[...strokeSel]},c.character+"の選択画")};
